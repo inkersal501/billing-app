@@ -12,6 +12,7 @@ const billSchema = new mongoose.Schema(
     products: [
       {
         product: { type: mongoose.Schema.Types.ObjectId, ref: "Product" },
+        name: String,
         quantity: Number,
         price: Number,
       },
@@ -19,7 +20,7 @@ const billSchema = new mongoose.Schema(
     totalAmount: Number,
     date: { type: Date, default: Date.now },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 const Bill = mongoose.model("Bill", billSchema);

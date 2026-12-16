@@ -1,271 +1,200 @@
-import React, { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
+import { useEffect, useState } from "react";
 import Modal from "react-modal";
-
+import { useSelector } from "react-redux";
 import { fetchProducts } from "@billsjs/product";
 import { addBill } from "@billsjs/bill";
 import { searchCustomersbyPhone } from "@billsjs/customer";
+import { money } from "./report";
 
-const AddBill = ({ isOpen, onRequestClose, onBillAdded }) => {
-
-  const {token} = useSelector((state) => state.bills.user);
-  const [customers, setCustomers] = useState([]);
-  const [products, setProducts] = useState([]);
-
-  const [cName, setCName] = useState("");
-  const [cMobile, setCMobile] = useState("");
-  const [isAnonymous, setIsAnonymous] = useState(false);
-
-  const [billProducts, setBillProducts] = useState([]);
-  const [total, setTotal] = useState(0);
-  let debounceTimer = null;
-
-  const loadProducts = async () => {
-    const res = await fetchProducts(token);
-    if (res.status) setProducts(res.data);
-  };
-
-  const resetForm = () => {
-    setCName("");
-    setCMobile("");
-    setIsAnonymous(false);
-    setBillProducts([]);
-    setTotal(0);
-  };
-
+export default function AddBill({ close, saved }) {
+  const { token } = useSelector((s) => s.bills.user);
+  const [phone, setPhone] = useState(""),
+    [name, setName] = useState(""),
+    [customers, suggest] = useState([]);
+  const [catalog, load] = useState(null),
+    [cart, setCart] = useState([]),
+    [query, search] = useState("");
+  const [busy, saving] = useState(false),
+    [error, warn] = useState("");
   useEffect(() => {
-    if (isOpen) {
-      loadProducts();
-      resetForm();
-    }
-    // eslint-disable-next-line
-  }, [isOpen]);
-
-  const handlePhoneChange = async (val) => {
-    setCMobile(val);
-    if (val.trim() === "") {
-      return;
-    }
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
-    if(val.length >= 4){       
-
-      debounceTimer = setTimeout(async () => {
-        const res = await searchCustomersbyPhone(val, token);
-        if (res.status) {
-          setCustomers(res.data);
-        } else {
-          setCustomers([]);
-        }
-      }, 500); 
-    }
-  };
-  const handleCustomerSelect = (cust) => {
-    setCMobile(cust.phone);
-    setCName(cust.name);
-    setCustomers([]);
-  };
-
-  const handleAddProduct = () => {
-
-    setBillProducts((prev) => [
-      ...prev,
-      {
-        productId: "",
-        quantity: 1,
-        price: 0,
-      },
-    ]);
-  };
-
-  const handleProductChange = (index, field, value) => {
-    const updated = [...billProducts];
-    updated[index][field] = value;
-
-    if (field === "productId" && value) {
-      const prod = products.find((p) => p._id === value);
-      updated[index].price = prod?.price || 0;
-    }
-
-    setBillProducts(updated);
-    calculateTotal(updated);
-  };
-
-  const calculateTotal = (items) => {
-    const total = items.reduce((sum, item) => {
-      const price = parseFloat(item.price || 0);
-      const qty = parseFloat(item.quantity || 0);
-      return sum + price * qty;
-    }, 0);
-    setTotal(total);
-  };
-
-  const handleRemoveProduct = (index) => {
-    const updated = billProducts.filter((_, i) => i !== index);
-    setBillProducts(updated);
-    calculateTotal(updated);
-  };
-
-  const handleSubmit = async () => {
-    if (billProducts.length === 0) {
-      alert("Please add at least one product");
-      return;
-    }
-    if(!billProducts[0].productId){
-      alert("Please add product");
-      return;
-    }
-
-    const payload = {  
-      customer: isAnonymous ? null : { name: cName, phone: cMobile, },
-      products: billProducts.map((item) => ({
-        product: item.productId,
-        quantity: Number(item.quantity),
-        price: Number(item.price),
-      })),
-      totalAmount: total,
+    fetchProducts(token).then((r) =>
+      load(r?.data?.filter((p) => p.status === "Available") || false),
+    );
+  }, [token]);
+  useEffect(() => {
+    let current = true;
+    suggest([]);
+    if (phone.length < 4 || name) return;
+    const timer = setTimeout(async () => {
+      const res = await searchCustomersbyPhone(phone, token);
+      if (current) suggest(res?.data || []);
+    }, 350);
+    return () => {
+      current = false;
+      clearTimeout(timer);
     };
-
-    try {
-      const res = await addBill(payload, token);
-      onRequestClose();
-      onBillAdded(res.data);
-    } catch (err) {
-      console.error(err);
-      alert("Error saving bill");
-    }
-  };
-
-  if (!isOpen) return null;
-
+  }, [phone, token, name]);
+  function change(product, quantity) {
+    const other = cart.filter((i) => i._id !== product._id);
+    if (quantity === null) setCart(other);
+    else if (other.length === cart.length)
+      setCart([...cart, { ...product, quantity }]);
+    else
+      setCart(
+        cart.map((i) => (i._id === product._id ? { ...i, quantity } : i)),
+      );
+  }
+  const amount = (i) =>
+    Math.round(Number(i.price.toFixed(2).replace(".", "")) * i.quantity);
+  const total = cart.reduce((sum, i) => sum + amount(i), 0) / 100;
+  async function submit(e) {
+    e.preventDefault();
+    if (busy || !cart.length) return;
+    if ((phone || name) && (!name.trim() || phone.length < 7))
+      return warn(
+        "Enter both a name and phone number, or clear both for a walk-in.",
+      );
+    saving(true);
+    warn("");
+    const result = await addBill(
+      {
+        customer: phone ? { phone, name: name.trim() } : null,
+        products: cart.map((i) => ({
+          product: i._id,
+          quantity: Number(i.quantity),
+          price: i.price,
+        })),
+      },
+      token,
+    );
+    if (result?.data?._id) return saved(result.data);
+    saving(false);
+    warn(
+      result?.error?.response?.data?.error ||
+        "Could not confirm the save. Check bill history before retrying.",
+    );
+  }
   return (
     <Modal
-      isOpen={isOpen}
-      onRequestClose={onRequestClose}
-      contentLabel="Add Bill"
-      className="bg-white p-6 rounded-xl w-[90%] max-w-md mx-auto mt-20 outline-none"
-      overlayClassName="fixed inset-0 modal-overlay bg-opacity-50 flex justify-center items-start z-50"
+      isOpen
+      contentLabel="New bill"
+      overlayClassName="veil"
+      className="desk slip"
+      onRequestClose={() => !busy && close()}
     >
-      <h2 className="text-xl font-semibold mb-4">Add New Bill</h2>
-
-      <div className="space-y-3">
-        {/* Anonymous Toggle */}
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            className="appearance-none w-5 h-5 border-2 border-green-600 rounded-sm checked:bg-green-600 checked:border-green-600 transition-colors duration-200"
-            checked={isAnonymous}
-            onChange={(e) => setIsAnonymous(e.target.checked)}
-          />
-          <span>Anonymous Customer</span>
-        </label> 
-
-        {!isAnonymous && (
-          <div className="flex flex-col gap-3">
-            <div>
-              <input
-                type="text"
-                value={cMobile}
-                onChange={(e) => handlePhoneChange(e.target.value)}
-                placeholder="Phone Number"
-                className="w-full border p-2 rounded-md"
-              />
-              {customers.length > 0 && (
-                <ul className="absolute w-100 bg-white border border-gray-300 rounded shadow mt-1 max-h-60 overflow-auto z-10">
-                  {customers.map((cust) => (
-                    <li
-                      key={cust._id}
-                      className="p-2 hover:bg-gray-100 cursor-pointer"
-                      onClick={() => handleCustomerSelect(cust)}
-                    >
-                      {cust.name} - {cust.phone}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
+      <form onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <h2>New bill</h2>
+          <p>Leave customer details blank for a walk-in.</p>
+          <div className="filters">
             <input
-              type="text"
-              value={cName}
-              onChange={(e) => setCName(e.target.value)}
-              placeholder="Customer Name"
-              className="w-full border p-2 rounded-md"
+              aria-label="Phone"
+              inputMode="numeric"
+              placeholder="Phone"
+              value={phone}
+              onChange={(e) =>
+                setPhone(e.target.value.replace(/\D/g, "").slice(0, 15))
+              }
+            />
+            <input
+              aria-label="Customer name"
+              placeholder="Customer name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
             />
           </div>
-        )}
-
-        {/* Products list */}
-        {billProducts.map((item, index) => (
-          <div
-            key={index}
-            className="flex items-center gap-2 border p-2 rounded"
-          >
-            <select
-              className="flex-1 border p-2 rounded"
-              value={item.productId}
-              onChange={(e) =>
-                handleProductChange(index, "productId", e.target.value)
-              }
-            >
-              <option value="">Select product</option>
-              {products.map((prod) => (
-                <option key={prod._id} value={prod._id}>
-                  {prod.name}
-                </option>
-              ))}
-            </select>
-
-            <input
-              type="number"
-              className="w-20 border p-2 rounded"
-              value={item.quantity}
-              onChange={(e) =>
-                handleProductChange(index, "quantity", e.target.value)
-              }
-              min="1"
-            />
-
-            <input
-              type="number"
-              className="w-24 border p-2 rounded"
-              value={item.price}
-              onChange={(e) =>
-                handleProductChange(index, "price", e.target.value)
-              }
-              readOnly
-            />
-
+          {customers.map((c) => (
             <button
-              onClick={() => handleRemoveProduct(index)}
-              className="text-red-600"
+              type="button"
+              key={c._id}
+              onClick={() => {
+                setPhone(c.phone);
+                setName(c.name);
+              }}
             >
-              ✖
+              {c.name} · {c.phone}
             </button>
+          ))}
+          <input
+            type="search"
+            aria-label="Search products"
+            placeholder="Search products"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <div className="catalog">
+            {!catalog
+              ? catalog === false
+                ? "Unable to load products. Close and reopen to retry."
+                : "Loading products…"
+              : catalog
+                  .filter((p) =>
+                    p.name.toLowerCase().includes(query.toLowerCase()),
+                  )
+                  .map((p) => (
+                    <button
+                      type="button"
+                      key={p._id}
+                      onClick={() =>
+                        change(
+                          p,
+                          Number(
+                            cart.find((i) => i._id === p._id)?.quantity || 0,
+                          ) + 1,
+                        )
+                      }
+                    >
+                      + {p.name} · {money(p.price)}
+                    </button>
+                  ))}
+            {catalog &&
+              !catalog.some((p) =>
+                p.name.toLowerCase().includes(query.toLowerCase()),
+              ) &&
+              "No available products match."}
           </div>
-        ))}
-
-        <button onClick={handleAddProduct} className="btn">
-          Add Product
-        </button>
-
-        {/* Total */}
-        <div className="mt-4 text-lg font-bold">
-          Total: ₹ {total.toFixed(2)}
-        </div>
-      </div>
-
-      <div className="mt-5 flex justify-end gap-3">
-        <button onClick={onRequestClose} className="btn">
-          Cancel
-        </button>
-        <button onClick={handleSubmit} className="btn">
-          Save Bill
-        </button>
-      </div>
+          {cart.map((i) => (
+            <div className="line" key={i._id}>
+              <span>
+                {i.name}
+                <small>
+                  {money(i.price)} / {i.unit}
+                  {i.measure}
+                </small>
+              </span>
+              <input
+                aria-label={"Quantity for " + i.name}
+                type="number"
+                step=".001"
+                min=".001"
+                required
+                value={i.quantity}
+                onChange={(e) => change(i, e.target.value)}
+              />
+              <b>{money(amount(i) / 100)}</b>
+              <button
+                type="button"
+                aria-label={"Remove " + i.name}
+                onClick={() => change(i, null)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <h2 className="line">
+            Total <span>{money(total)}</span>
+          </h2>
+          {error && <p role="alert">{error}</p>}
+          <footer>
+            <button type="button" onClick={close}>
+              Cancel
+            </button>
+            <button className="primary" disabled={!cart.length}>
+              {busy ? "Saving…" : "Save bill"}
+            </button>
+          </footer>
+        </fieldset>
+      </form>
     </Modal>
   );
-};
-
-export default AddBill;
+}

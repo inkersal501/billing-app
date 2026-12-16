@@ -9,9 +9,11 @@ const auth = async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, config.jwtSecret);
     req.user = await userModel.findById(decoded.id).lean();
+    if (!req.user?.company)
+      return res.status(403).json({ message: "Company required" });
     next();
   } catch (err) {
-    res.status(401).json({ message: "Invalid Token "+err.message });
+    res.status(401).json({ message: "Invalid Token " + err.message });
   }
 };
 export default { auth };
