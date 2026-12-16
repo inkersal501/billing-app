@@ -289,3 +289,144 @@
     box-shadow: none;
   }
 }
+.desk.quick {
+  width: min(960px, 95vw);
+  min-height: 0;
+  background: white;
+  border-radius: 18px;
+  overflow: hidden;
+  outline: none;
+}
+.quick fieldset {
+  min-width: 0;
+}
+.quick header,
+.quick .orderRow,
+.quick .pay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quick header {
+  padding: 10px 16px;
+  border-bottom: 1px solid #dae5e5;
+}
+.quick .counter {
+  display: grid;
+  grid-template-columns: 1.6fr minmax(320px, 1fr);
+  height: min(550px, 78dvh);
+}
+.quick .menu,
+.quick .ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+}
+.quick .menu {
+  background: #f3f6f7;
+}
+.quick .tiles,
+.quick .basket {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+}
+.quick .tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+}
+.quick .tiles button {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 12px 34px 12px 12px;
+  min-height: 78px;
+  touch-action: manipulation;
+}
+.quick .tiles b {
+  position: absolute;
+  right: 9px;
+  top: 10px;
+  color: #00765e;
+}
+.quick .tiles .picked {
+  background: #dbf6ec;
+  border-color: #00886e;
+}
+.quick .orderRow {
+  padding: 10px 0;
+  border-bottom: 1px solid #e1eae7;
+}
+.quick .orderRow div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.quick .orderRow button,
+.quick .orderRow input {
+  height: 42px;
+  width: 42px;
+  justify-content: center;
+  font-size: 18px;
+  padding: 0;
+  touch-action: manipulation;
+}
+.quick .orderRow input {
+  appearance: textfield;
+  width: 55px;
+  text-align: center;
+}
+.quick input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.quick .pay {
+  font-size: 18px;
+  padding: 15px 18px;
+  justify-content: space-between;
+}
+@media (max-width: 760px) {
+  .desk.quick {
+    width: 94vw;
+  }
+  .quick .counter {
+    display: flex;
+    flex-direction: column;
+    height: calc(94dvh - 68px);
+  }
+  .quick .menu {
+    flex: 1;
+    padding: 10px;
+    gap: 8px;
+  }
+  .quick .ticket {
+    height: 45%;
+    padding: 10px;
+    gap: 6px;
+  }
+  .quick .basket {
+    flex: auto;
+  }
+  .quick .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .quick .tiles button {
+    min-height: 64px;
+    padding: 8px 26px 8px 9px;
+  }
+  .quick header {
+    padding: 8px;
+  }
+  .quick input {
+    font-size: 16px;
+  }
+  .quick .pay {
+    padding: 11px;
+  }
+}

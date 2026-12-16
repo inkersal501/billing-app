@@ -139,7 +139,7 @@ export default function Billslist({ dashboard = false }) {
           <h1>{dashboard ? "Sales overview" : "Bill history"}</h1>
           <button className="primary" onClick={() => add(true)}>
             <FiPlus />
-            New bill
+            Quick bill
           </button>
         </div>
         <div className="filters">
@@ -242,13 +242,9 @@ export default function Billslist({ dashboard = false }) {
         {adding && (
           <AddBill
             close={() => add(false)}
-            saved={(bill) => {
-              add(false);
-              search("");
-              setRange(period(1));
-              refresh(reload + 1);
-              view(bill);
-            }}
+            saved={() => refresh((n) => n + 1)}
+            receiptOpen={!!receipt}
+            view={view}
           />
         )}
         {receipt && (
